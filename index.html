@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>気分でおでかけマップ（高知市）</title>
+
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
+
+<style>
+  body {
+    margin: 0;
+    font-family: sans-serif;
+  }
+
+  #controls {
+    padding: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    background: #f5f5f5;
+  }
+
+  button {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 20px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .quiet { background: #4a90e2; color: white; }
+  .lively { background: #f5c400; }
+  .nature { background: #4caf50; color: white; }
+
+  .range { background: #ddd; }
+
+  #map {
+    width: 100%;
+    height: calc(100vh - 70px);
+  }
+</style>
+</head>
+
+<body>
+
+<div id="controls">
+  <button class="quiet" onclick="selectMood('quiet')">静か</button>
+  <button class="lively" onclick="selectMood('lively')">にぎやか</button>
+  <button class="nature" onclick="selectMood('nature')">自然</button>
+
+  <button class="range" onclick="setRange(true)">徒歩15分以内</button>
+  <button class="range" onclick="setRange(false)">制限なし</button>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  // 永国寺キャンパス
+  const campus = [33.5599, 133.5316];
+
+  // 徒歩15分（約1200m）
+  const walkRadius = 1200;
+
+  const map = L.map("map").setView(campus, 15);
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "© OpenStreetMap contributors"
+  }).addTo(map);
+
+  let currentMood = null;
+  let limitEnabled = true;
+  let circle = null;
+  let markers = [];
+
+  const moodColors = {
+    quiet: "#4a90e2",
+    lively: "#f5c400",
+    nature: "#4caf50"
+  };
+
+  // 全スポット
+  const spots = [
+    // 静か
+    { name: "永国寺図書館", lat: 33.5604, lng: 133.5319, mood: "quiet" },
+    { name: "オーテピア", lat: 33.5608, lng: 133.5371, mood: "quiet" },
+    { name: "高知城歴史博物館", lat: 33.5591, lng: 133.5363, mood: "quiet" },
+    { name: "城西公園", lat: 33.5615, lng: 133.5278, mood: "quiet" },
+
+    // にぎやか
+    { name: "帯屋町商店街", lat: 33.5595, lng: 133.5386, mood: "lively" },
+    { name: "高知駅前", lat: 33.5662, lng: 133.5433, mood: "lively" },
+    { name: "ひろめ市場", lat: 33.5592, lng: 133.5368, mood: "lively" },
+
+    // 自然
+    { name: "高知公園", lat: 33.5589, lng: 133.5364, mood: "nature" },
+    { name: "鏡川河川敷", lat: 33.5573, lng: 133.5287, mood: "nature" },
+    { name: "桂浜", lat: 33.4947, lng: 133.5693, mood: "nature" },
+    { name: "牧野植物園", lat: 33.5741, lng: 133.5525, mood: "nature" },
+    { name: "筆山公園", lat: 33.5477, lng: 133.5457, mood: "nature" }
+  ];
+
+  function distance(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1 * Math.PI / 180) *
+      Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function clearMarkers() {
+    markers.forEach(m => map.removeLayer(m));
+    markers = [];
+  }
+
+  function updateMarkers() {
+    clearMarkers();
+
+    if (!currentMood) return;
+
+    spots
+      .filter(s => s.mood === currentMood)
+      .forEach(s => {
+        const d = distance(campus[0], campus[1], s.lat, s.lng);
+
+        if (!limitEnabled || d <= walkRadius) {
+          const marker = L.marker([s.lat, s.lng])
+            .addTo(map)
+            .bindPopup(s.name);
+          markers.push(marker);
+        }
+      });
+  }
+
+  function drawCircle() {
+    if (circle) map.removeLayer(circle);
+
+    if (limitEnabled && currentMood) {
+      circle = L.circle(campus, {
+        radius: walkRadius,
+        color: moodColors[currentMood],
+        fillColor: moodColors[currentMood],
+        fillOpacity: 0.2
+      }).addTo(map);
+    }
+  }
+
+  function selectMood(mood) {
+    currentMood = mood;
+    drawCircle();
+    updateMarkers();
+  }
+
+  function setRange(enable) {
+    limitEnabled = enable;
+
+    if (!enable && circle) {
+      map.removeLayer(circle);
+      circle = null;
+    }
+
+    drawCircle();
+    updateMarkers();
+  }
+</script>
+
+</body>
+</html>
